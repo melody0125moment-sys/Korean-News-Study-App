@@ -170,3 +170,28 @@
     flex: 1 1 140px;
   }
 }
+/* デザイン調整 */
+.study-tracker {
+  border: 1px solid #111111;
+  border-radius: 10px;
+  background: #fffaf5;
+}
+
+.block {
+  border-bottom: 1px solid #e8e0d8;
+}
+
+.block-head:hover {
+  background: #fff7f0;
+  border-radius: 8px;
+}
+
+.ja {
+  border-left: 3px solid var(--theme);
+  border-radius: 0 8px 8px 0;
+  background: #fff7f0;
+}
+
+.links a {
+  color: var(--theme-dark);
+}

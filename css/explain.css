@@ -57,3 +57,14 @@
   color: #666666;
   font-size: 12px;
 }
+/* デザイン調整 */
+.explain-box {
+  border: 1px solid #e8e0d8;
+  border-radius: 10px;
+  background: #fffdfb;
+}
+
+.explain-label {
+  color: var(--theme-dark);
+  letter-spacing: 0.04em;
+}

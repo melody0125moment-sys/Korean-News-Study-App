@@ -556,3 +556,142 @@ button.danger-btn:focus-visible {
     font-size: 13px;
   }
 }
+/* デザイン調整：線は黒、オレンジはアクセントだけに絞る */
+* {
+  border-radius: 0;
+}
+
+body {
+  background: #fdfbf9;
+}
+
+header {
+  background: #ffffff;
+  border-bottom: 2px solid #111111;
+}
+
+.brand {
+  border-radius: 6px;
+  padding: 5px 12px;
+}
+
+.fallback-box {
+  border: 1px solid #111111;
+  border-radius: 12px;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(17, 17, 17, 0.06);
+}
+
+.fallback-box[open] > summary {
+  border-bottom: 1px solid #111111;
+}
+
+input[type="text"],
+input[type="url"],
+input[type="date"],
+input[type="search"],
+select,
+textarea {
+  border: 1px solid #111111;
+  border-radius: 8px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid rgba(233, 105, 23, 0.35);
+  outline-offset: 1px;
+  border-color: var(--theme);
+}
+
+button {
+  border: 1px solid var(--theme);
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+button.secondary,
+.tab-btn,
+.cal-unset-btn {
+  border: 1px solid #111111;
+  background: #ffffff;
+  color: #111111;
+}
+
+.tab-btn {
+  border-radius: 999px;
+}
+
+.tab-btn.active,
+.cal-unset-btn.active {
+  border-color: var(--theme);
+  background: var(--theme);
+  color: #ffffff;
+}
+
+.layout {
+  border-top: 1px solid #111111;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(17, 17, 17, 0.06);
+  overflow: hidden;
+}
+
+.sidebar {
+  border-right: 1px solid #111111;
+}
+
+.item:hover,
+.cal-article:hover {
+  background: #fff3ea;
+}
+
+.item.active,
+.cal-article.active {
+  background: #ffe8d6;
+  color: #111111;
+  box-shadow: inset 4px 0 0 var(--theme);
+}
+
+.item.active small,
+.cal-article.active small {
+  color: #555555;
+}
+
+.cal-month {
+  background: #fff3ea;
+  border-bottom: 1px solid #111111;
+}
+
+.cal-day {
+  border-right: 1px solid #111111;
+  background: #fdfbf9;
+}
+
+.modal {
+  border: 1px solid #111111;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(17, 17, 17, 0.18);
+}
+
+.floating-top-btn {
+  border: 1px solid #111111;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111111;
+}
+
+.floating-top-btn:hover,
+.floating-top-btn:focus-visible {
+  border-color: var(--theme);
+  background: var(--theme);
+  color: #ffffff;
+}
+
+@media (max-width: 820px) {
+  .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid #111111;
+  }
+}
