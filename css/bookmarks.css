@@ -47,3 +47,9 @@
     font-size: 12px;
   }
 }
+/* アイコンボタンはホバー・タップで背景を付けない */
+button.bookmark-btn:hover:not(:disabled),
+button.bookmark-btn:focus-visible {
+  background: transparent;
+  color: var(--theme-dark);
+}
