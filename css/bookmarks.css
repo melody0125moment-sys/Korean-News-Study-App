@@ -11,11 +11,11 @@
 }
 
 .bookmark-btn.is-bookmarked {
-  color: #dc2626;
+  color: var(--theme);
 }
 
 .sidebar-bookmark-icon {
-  color: #dc2626;
+  color: var(--theme);
   margin-right: 6px;
   font-size: 12px;
   vertical-align: middle;
@@ -23,7 +23,7 @@
 
 .item.active .sidebar-bookmark-icon,
 .cal-article.active .sidebar-bookmark-icon {
-  color: #ef4444;
+  color: var(--theme-dark);
 }
 
 @media (max-width: 820px) {

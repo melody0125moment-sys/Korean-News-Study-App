@@ -1,3 +1,9 @@
+:root {
+  /* 어린이조선일보公式サイトのオレンジ */
+  --theme: #e96917;
+  --theme-dark: #c8560f;
+}
+
 * {
   box-sizing: border-box;
   border-radius: 0 !important;
@@ -12,7 +18,7 @@ body {
 }
 
 header {
-  border-bottom: 2px solid #111111;
+  border-bottom: 2px solid var(--theme);
   padding: 14px 24px;
   display: flex;
   justify-content: space-between;
@@ -21,7 +27,7 @@ header {
 }
 
 .brand {
-  background: #111111;
+  background: var(--theme);
   color: #ffffff;
   font-weight: 700;
   padding: 4px 10px;
@@ -35,7 +41,7 @@ main {
 }
 
 .fallback-box {
-  border: 1px solid #111111;
+  border: 1px solid var(--theme);
   margin-bottom: 12px;
   background: #fafafa;
 }
@@ -49,7 +55,7 @@ main {
 }
 
 .fallback-box[open] > summary {
-  border-bottom: 1px solid #111111;
+  border-bottom: 1px solid var(--theme);
 }
 
 .gas-settings summary {
@@ -82,7 +88,7 @@ input[type="search"],
 select,
 textarea {
   width: 100%;
-  border: 1px solid #111111;
+  border: 1px solid var(--theme);
   padding: 10px 12px;
   font-size: 14px;
   background: #ffffff;
@@ -96,8 +102,8 @@ textarea {
 }
 
 button {
-  border: 1px solid #111111;
-  background: #111111;
+  border: 1px solid var(--theme);
+  background: var(--theme);
   color: #ffffff;
   padding: 10px 16px;
   font-size: 14px;
@@ -108,6 +114,15 @@ button {
 button.secondary {
   background: #ffffff;
   color: #111111;
+}
+
+button:hover:not(:disabled) {
+  background: var(--theme-dark);
+}
+
+button.secondary:hover:not(:disabled),
+.tab-btn:hover:not(.active) {
+  background: #fff3ea;
 }
 
 button:disabled {
@@ -153,18 +168,18 @@ button:disabled {
 }
 
 .tab-btn.active {
-  background: #111111;
+  background: var(--theme);
   color: #ffffff;
 }
 
 .layout {
   display: grid;
   grid-template-columns: 340px 1fr;
-  border-top: 1px solid #111111;
+  border-top: 1px solid var(--theme);
 }
 
 .sidebar {
-  border-right: 1px solid #111111;
+  border-right: 1px solid var(--theme);
   max-height: 75vh;
   overflow-y: auto;
 }
@@ -180,7 +195,7 @@ button:disabled {
 }
 
 .item.active {
-  background: #111111;
+  background: var(--theme);
   color: #ffffff;
 }
 
@@ -205,7 +220,7 @@ button:disabled {
   font-weight: 700;
   font-size: 13px;
   background: #f3f3f3;
-  border-bottom: 1px solid #111111;
+  border-bottom: 1px solid var(--theme);
   position: sticky;
   top: 0;
   z-index: 2;
@@ -227,7 +242,7 @@ button:disabled {
 }
 
 .cal-unset-btn.active {
-  background: #111111;
+  background: var(--theme);
   color: #ffffff;
 }
 
@@ -265,7 +280,7 @@ button:disabled {
   text-align: center;
   font-weight: 700;
   font-size: 13px;
-  border-right: 1px solid #111111;
+  border-right: 1px solid var(--theme);
   background: #fafafa;
 }
 
@@ -286,7 +301,7 @@ button:disabled {
 }
 
 .cal-article.active {
-  background: #111111;
+  background: var(--theme);
   color: #ffffff;
 }
 
@@ -338,7 +353,7 @@ button.danger-btn:focus-visible {
   width: 100%;
   max-width: 420px;
   background: #ffffff;
-  border: 2px solid #111111;
+  border: 2px solid var(--theme);
   padding: 20px;
 }
 
@@ -367,7 +382,7 @@ button.danger-btn:focus-visible {
   z-index: 90;
   padding: 8px 12px;
   font-size: 12px;
-  border: 1px solid #111111;
+  border: 1px solid var(--theme);
   background: #ffffff;
   color: #111111;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
@@ -375,7 +390,7 @@ button.danger-btn:focus-visible {
 
 .floating-top-btn:hover,
 .floating-top-btn:focus-visible {
-  background: #111111;
+  background: var(--theme);
   color: #ffffff;
 }
 
@@ -411,7 +426,7 @@ button.danger-btn:focus-visible {
 }
 
 .site-links a {
-  color: #111111;
+  color: var(--theme-dark);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -496,7 +511,7 @@ button.danger-btn:focus-visible {
 
   .sidebar {
     border-right: 0;
-    border-bottom: 1px solid #111111;
+    border-bottom: 1px solid var(--theme);
     max-height: 210px;
   }
 
