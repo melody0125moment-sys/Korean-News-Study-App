@@ -712,3 +712,16 @@ button.secondary,
   background: var(--theme);
   color: #ffffff;
 }
+
+/* タブの文字は黒を弱めて馴染ませる */
+.tab-btn {
+  color: #7a5a44;
+}
+
+.tab-btn:hover:not(.active) {
+  color: var(--theme-dark);
+}
+
+.tab-btn.active {
+  color: #ffffff;
+}
