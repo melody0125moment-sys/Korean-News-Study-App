@@ -15,9 +15,9 @@ let importingFromBookmarklet = false;
 let isSubmitting = false;
 let pendingDeleteItem = null;
 
-function setStatus() {
+function setStatus(message = '') {
   const el = document.getElementById('statusBar');
-  if (el) el.textContent = '';
+  if (el) el.textContent = message;
 }
 
 function sortArticlesNewestFirst(list) {
@@ -263,10 +263,20 @@ async function loadList() {
     if (reader) reader.textContent = '初回だけ、手動入力の中の「GAS WebアプリURL」にデプロイしたURLを入れて保存してください。';
     return;
   }
-  const [data] = await Promise.all([
-    fetchArticles(),
-    syncBookmarksFromServer()
-  ]);
+  let data;
+  try {
+    [data] = await Promise.all([
+      fetchArticles(),
+      syncBookmarksFromServer()
+    ]);
+  } catch (err) {
+    setStatus('記事一覧の取得に失敗しました。GASのURLとデプロイ設定を確認してください: ' + err.message);
+    return;
+  }
+  if (data && data.ok === false) {
+    setStatus('記事一覧の取得に失敗しました: ' + (data.error || '不明なエラー'));
+    return;
+  }
   articles = sortArticlesNewestFirst(data.items || []);
   if (articles.length && !currentId) currentId = articles[0].id;
   renderSidebar();
@@ -310,6 +320,7 @@ document.getElementById('ingestForm').addEventListener('submit', async (e) => {
 
   isSubmitting = true;
   if (submitBtn) submitBtn.disabled = true;
+  setStatus('登録中です。本文の取得と翻訳に少し時間がかかります…');
 
   try {
     const data = await createArticle({
@@ -319,14 +330,15 @@ document.getElementById('ingestForm').addEventListener('submit', async (e) => {
       ko_text: (document.getElementById('koTextInput')?.value || '').trim()
     });
     if (!data || !data.ok) {
-      console.warn('URL登録に失敗:', data && data.error);
+      setStatus('登録に失敗しました: ' + ((data && data.error) || '不明なエラー'));
       return;
     }
     currentId = data.id;
     if (koUrlInput) koUrlInput.value = '';
     await loadList();
+    setStatus(data.duplicate ? 'その記事はすでに登録されています。' : '登録しました。');
   } catch (err) {
-    console.warn('URL登録エラー:', err);
+    setStatus('登録に失敗しました: ' + err.message);
   } finally {
     isSubmitting = false;
     if (submitBtn) submitBtn.disabled = false;
@@ -384,10 +396,25 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', async () =
 });
 
 const gasUrlInput = document.getElementById('gasUrlInput');
-if (gasUrlInput) gasUrlInput.value = getGasUrl();
+function refreshGasUrlPlaceholder() {
+  if (gasUrlInput) {
+    gasUrlInput.value = '';
+    gasUrlInput.placeholder = getGasUrl()
+      ? 'GAS WebアプリURLは保存済み（変更する場合のみ入力）'
+      : 'GAS WebアプリURL（初回のみ）';
+  }
+}
+refreshGasUrlPlaceholder();
 document.getElementById('gasForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  setGasUrl(gasUrlInput?.value || '');
+  const value = (gasUrlInput?.value || '').trim();
+  if (!value) {
+    setStatus(getGasUrl() ? 'GAS WebアプリURLは保存済みです。' : 'GAS WebアプリURLを入力してください。');
+    return;
+  }
+  setGasUrl(value);
+  refreshGasUrlPlaceholder();
+  setStatus('GAS WebアプリURLを保存しました。');
   await loadList();
 });
 
