@@ -57,7 +57,7 @@ function listBookmarks_() {
     }));
 }
 
-function toggleBookmark_(articleId, sentenceIndex, sentenceText) {
+function setBookmark_(articleId, sentenceIndex, sentenceText, bookmarked) {
   const artId = String(articleId || '').trim();
   const idx = Number(sentenceIndex);
   if (!artId || !Number.isFinite(idx) || idx < 0) {
@@ -65,18 +65,33 @@ function toggleBookmark_(articleId, sentenceIndex, sentenceText) {
   }
   const sh = getBookmarksSheet_();
   const lastRow = sh.getLastRow();
-  const hash = sentenceText ? hashSentence_(sentenceText) : '';
+  // 1記事1ブックマーク。既存行をすべて消してから、必要な場合だけ1行入れる
   if (lastRow >= 2) {
     const rows = sh.getRange(2, 1, lastRow - 1, 2).getValues();
     for (let i = rows.length - 1; i >= 0; i--) {
-      if (String(rows[i][0]) === artId && Number(rows[i][1]) === idx) {
+      if (String(rows[i][0]) === artId) {
         sh.deleteRow(i + 2);
-        return { bookmarked: false, article_id: artId, sentence_index: idx };
       }
     }
   }
-  sh.appendRow([artId, idx, hash, new Date().toISOString()]);
-  return { bookmarked: true, article_id: artId, sentence_index: idx };
+  if (bookmarked) {
+    const hash = sentenceText ? hashSentence_(sentenceText) : '';
+    sh.appendRow([artId, idx, hash, new Date().toISOString()]);
+  }
+  return { bookmarked: Boolean(bookmarked), article_id: artId, sentence_index: idx };
+}
+
+function toggleBookmark_(articleId, sentenceIndex, sentenceText) {
+  const artId = String(articleId || '').trim();
+  const idx = Number(sentenceIndex);
+  const sh = getBookmarksSheet_();
+  const lastRow = sh.getLastRow();
+  let exists = false;
+  if (lastRow >= 2) {
+    const rows = sh.getRange(2, 1, lastRow - 1, 2).getValues();
+    exists = rows.some(r => String(r[0]) === artId && Number(r[1]) === idx);
+  }
+  return setBookmark_(artId, idx, sentenceText, !exists);
 }
 
 function deleteRowsByArticleId_(sh, articleId) {
@@ -133,6 +148,16 @@ function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents || '{}');
     const action = String(payload.action || 'create');
+
+    if (action === 'set_bookmark') {
+      const result = setBookmark_(
+        payload.article_id ?? payload.id,
+        payload.sentence_index,
+        payload.sentence || '',
+        payload.bookmarked === true
+      );
+      return jsonResponse({ ok: true, ...result, bookmarks: listBookmarks_() });
+    }
 
     if (action === 'toggle_bookmark') {
       const result = toggleBookmark_(
@@ -665,17 +690,18 @@ function explainSentenceWithGemini_(sentence, contextJa) {
   }
 
   const prompt = [
-    '以下の韓国語の文について、日本語話者の韓国語学習者（TOPIK 3〜4級レベル）向けに、シンプルに解説してください。',
+    '以下の韓国語の文について、日本語話者の韓国語学習者（TOPIK 4級程度）向けに解説してください。',
+    '学習者はTOPIK 3〜4級程度で、基本単語と基礎文法は分かります。知りたいのは、TOPIK 3〜4級以上の単語・表現と、見落としやすい文法・語尾のニュアンスです。5〜6級の難しいものだけでなく、3〜4級でも紛らわしいものや定着していない可能性があるものは含めてください。',
     '韓国語と日本語は語順がほぼ同じなので、文構造の分解は原則として不要です。',
-    '知りたいのは単語・表現と、語尾などの文法ポイントです。',
     '',
     '条件:',
-    '・語彙・表現（vocab）: TOPIK 3〜4級より上の、難しめの単語・慣用表現・複合表現を中心に4〜8個ピックアップし、この文脈に合う意味を書くこと。TOPIK 3〜4級で習う基本単語は、意味が紛らわしい場合を除いて取り上げないこと。',
-    '・語彙・表現: 漢字語には対応する漢字を添えること（例: 「갈등(葛藤): 葛藤、対立」）。ただし日本語と意味がずれる漢字語は、そのずれを短く書くこと。',
+    '・語彙・表現（vocab）: TOPIK 3〜4級以上（5〜6級やニュース特有のものを含む）の単語・漢字語・慣用表現・コロケーション（語の組み合わせ）を中心に5〜9個ピックアップし、この文脈に合う意味を書くこと。動詞や形容詞は、単体ではなく「〜을/를 요구하다」「〜에 나서다」のように、文中で実際に使われている形で取り上げること。',
+    '・語彙・表現: 次のものは取り上げないこと。カタカナで意味が明らかな外来語（에이전트、데이터、토큰など）、TOPIK 1〜2級の基本単語、数字・日付、読み方が明らかな固有名詞。難しい語が少ない文では、易しい語で数を埋めず、項目数を減らすこと。',
+    '・語彙・表現: 漢字語には対応する漢字を添えること（例: 「갈등(葛藤): 葛藤、対立」）。日本語と意味や使い方がずれる場合は、そのずれを短く書くこと。',
     '・語彙・表現: 2語以上で1つの意味になる表現は、まず表現全体の意味を書くこと。難しい構成語がある場合だけ、その語単体の意味も括弧で添えること。',
-    '・語彙・表現: 固有名詞（人名・地名・組織名）は、読み方や何であるかを短く添えること。原文に〈 〉の説明がある語は、それも活かすこと。',
-    '・語尾・文法（grammar）: TOPIK 3〜4級で習う基礎は前提として、1〜3項目だけに絞ること。文末語尾（-아요/어요、-답니다、-죠、-거든요、-대요、-ㄹ까요など）のニュアンス、連結語尾（-면서、-는데、-지만、-으려고、-아/어서など）、紛らわしい助詞、尊敬表現、受け身・使役（-아/어지다、-게 되다など）を優先すること。',
-    '・語尾・文法: 基本的な助詞（은/는、이/가、을/를）や単純な過去形など、基礎的なものは原則として説明しないこと。ただし意味の取り方に影響する場合は例外とする。',
+    '・語尾・文法（grammar）: 文全体を走査し、TOPIK 3〜4級以上で学習者が見落としやすいものを2〜4項目取り上げること。3〜4級の語尾でも、ニュアンスや使い分けが紛らわしいものは含めること。連結語尾（-는데、-면서、-자마자、-을수록、-는 바람에、-기 위해など）、文末語尾のニュアンス（-답니다、-거든요、-대요、-ㄹ까요、-죠など）、引用・伝聞（-다고 하다、-는다고、-냐고など）、推量・意志（-(으)ㄹ 테니、-(으)ㄹ게요、-겠-など）、尊敬表現、受け身・使役（-아/어지다、-게 되다、-시키다など）、アスペクト（-고 있다、-아/어 있다、-아/어 버리다など）を優先すること。',
+    '・語尾・文法: 各項目は「形: 意味とニュアンス」の形で、この文でどう使われているかを1〜2文で書くこと。似た表現との違いが大事な場合は短く触れること。',
+    '・語尾・文法: 次のような基礎的なものは説明しないこと。基本助詞（은/는、이/가、을/를、에、에서、으로など）、単純な過去形、-지만、-고、-아/어서（単純な理由・順序）、-(으)면、-(으)려고、-아/어야 하다、-ㄹ 수 있다、-고 싶다など、TOPIK 2級程度までの文法。ただし意味の取り方に影響する場合は例外とする。',
     '・文構造の分解はしないこと。主語の省略や長い修飾で意味を取り違えそうな場合だけ、grammarの最後に1行で短く触れてよい。',
     '・全体を短くすること。vocabは各1行、grammarは各1〜2文まで。冗長な前置きや挨拶は不要。',
     '・語彙と文法で同じ内容を繰り返さないこと。',

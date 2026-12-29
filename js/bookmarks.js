@@ -67,6 +67,25 @@ async function postBookmarkAction(payload) {
 
 const bookmarksMap = loadBookmarks();
 
+// 同期を直列化し、連打しても順番が入れ替わらないようにする
+let syncChain = Promise.resolve();
+function enqueueBookmarkSync(payload, onSynced) {
+  syncChain = syncChain.then(async () => {
+    try {
+      const data = await postBookmarkAction(payload);
+      if (Array.isArray(data?.bookmarks)) {
+        applyServerBookmarks(data.bookmarks);
+        onSynced?.(data);
+      }
+      return data;
+    } catch (err) {
+      console.warn('bookmark sync failed:', err);
+      return null;
+    }
+  });
+  return syncChain;
+}
+
 export async function syncBookmarksFromServer() {
   if (!hasValidApiUrl()) return getAllBookmarks();
   try {
@@ -118,24 +137,13 @@ export function toggleBookmarkImmediate(articleId, sentenceIndex, sentenceText =
   }
   saveBookmarks(bookmarksMap);
 
-  const syncPromise = (async () => {
-    try {
-      const data = await postBookmarkAction({
-        action: 'toggle_bookmark',
-        article_id: key,
-        sentence_index: idx,
-        sentence: String(sentenceText || '')
-      });
-      if (Array.isArray(data?.bookmarks)) {
-        applyServerBookmarks(data.bookmarks);
-        onSynced?.(data);
-      }
-      return data;
-    } catch (err) {
-      console.warn('toggleBookmark sync failed:', err);
-      return null;
-    }
-  })();
+  const syncPromise = enqueueBookmarkSync({
+    action: 'set_bookmark',
+    article_id: key,
+    sentence_index: idx,
+    sentence: String(sentenceText || ''),
+    bookmarked: nextBookmarked
+  }, onSynced);
 
   return { bookmarked: nextBookmarked, syncPromise };
 }
@@ -153,18 +161,10 @@ export async function removeBookmark(articleId) {
 
   if (currentIdx === undefined) return null;
 
-  try {
-    const data = await postBookmarkAction({
-      action: 'toggle_bookmark',
-      article_id: key,
-      sentence_index: currentIdx
-    });
-    if (Array.isArray(data?.bookmarks)) {
-      applyServerBookmarks(data.bookmarks);
-    }
-    return data;
-  } catch (err) {
-    console.warn('removeBookmark sync failed:', err);
-    return null;
-  }
+  return enqueueBookmarkSync({
+    action: 'set_bookmark',
+    article_id: key,
+    sentence_index: currentIdx,
+    bookmarked: false
+  });
 }
