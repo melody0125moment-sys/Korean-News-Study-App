@@ -402,13 +402,17 @@ function cleanParagraphs_(candidates) {
   const paragraphs = [];
   const seen = new Set();
   for (const raw of candidates) {
-    const cleaned = String(raw || '').replace(/\s+/g, ' ').trim();
+    const cleaned = String(raw || '')
+      .replace(/@import[^;]+;/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!cleaned) continue;
     if (isBodyEndMarker_(cleaned)) break;
     if (cleaned.length < 20) continue;
     // ハングルを含まない段落（広告・案内など）は除く
     if (!/[가-힣]/.test(cleaned)) continue;
     if (/^(기자 강의 동영상|어린이조선일보 구독|Copyright)/.test(cleaned)) continue;
+    if (/url\(|\.css\b|\{[^}]*:[^}]*\}/.test(cleaned)) continue;
     if (/^입력\s*\d{4}\./.test(cleaned)) continue;
     if (/^#/.test(cleaned)) continue;
     // 対象学年＋要約（リード）の行は本文と重なるので除く
@@ -502,14 +506,14 @@ function extractMetaOrTitle_(html) {
 }
 
 function extractPublishedDate_(html, url) {
+  // 現行URLは /kid/<カテゴリ>/YYYY/MM/DD/<ID>/ の形で、これが最も確実
+  const urlMatch = String(url || '').match(/\/(20\d{2})\/(\d{2})\/(\d{2})\//);
+  if (urlMatch) return urlMatch[1] + '-' + urlMatch[2] + '-' + urlMatch[3];
   const metaMatch = html.match(/<meta[^>]+(?:name|property)=["']article:published_time["'][^>]+content=["']([^"']+)["']/i)
     || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:name|property)=["']article:published_time["']/i);
   if (metaMatch && metaMatch[1]) return metaMatch[1].slice(0, 10);
   const timeMatch = html.match(/<time[^>]+datetime=["']([^"']+)["']/i);
   if (timeMatch && timeMatch[1]) return timeMatch[1].slice(0, 10);
-  // 現行URLは /kid/<カテゴリ>/YYYY/MM/DD/<ID>/ の形
-  const urlMatch = String(url || '').match(/\/(20\d{2})\/(\d{2})\/(\d{2})\//);
-  if (urlMatch) return urlMatch[1] + '-' + urlMatch[2] + '-' + urlMatch[3];
   const inputMatch = html.match(/입력\s*(20\d{2})\.(\d{1,2})\.(\d{1,2})\./);
   if (inputMatch) {
     return inputMatch[1] + '-'
@@ -588,6 +592,7 @@ function translateSentencesWithGemini_(sentences) {
       '・人名・地名・組織名などの固有名詞は記事全体で表記を統一してください。',
       '・原文の〈 〉内は語の説明（漢字や言い換え）なので、和訳では括弧書きで短く残してください。',
       '・어린이조선일보（子ども向け新聞）の記事として読みやすい自然な日本語にしてください。',
+      '・必ず日本語に翻訳して出力し、韓国語の原文をそのまま返さないでください。',
       '・出力は入力配列と全く同じ要素数のJSON文字列配列のみを返してください。',
       JSON.stringify(chunk)
     ].join('\n');
@@ -600,7 +605,15 @@ function translateSentencesWithGemini_(sentences) {
         const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
         const parsed = JSON.parse(rawText);
         if (Array.isArray(parsed) && parsed.length === chunk.length) {
-          chunkTranslations = parsed.map(t => String(t).trim());
+          chunkTranslations = parsed.map((t, i) => {
+            const text = String(t).trim();
+            // 韓国語のまま返ってきた文はGoogle翻訳で差し替える
+            const hangul = (text.match(/[가-힣]/g) || []).length;
+            if (text && hangul / text.length > 0.3) {
+              return LanguageApp.translate(chunk[i], 'ko', 'ja');
+            }
+            return text;
+          });
           usedGemini = true;
         }
       } catch (e) {
