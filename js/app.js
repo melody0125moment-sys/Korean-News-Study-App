@@ -259,8 +259,10 @@ function renderCurrentReader() {
 async function loadList() {
   if (!getGasUrl()) {
     document.getElementById('fallbackBox').open = true;
+    const gasSettings = document.getElementById('gasSettings');
+    if (gasSettings) gasSettings.open = true;
     const reader = document.getElementById('reader');
-    if (reader) reader.textContent = '初回だけ、手動入力の中の「GAS WebアプリURL」にデプロイしたURLを入れて保存してください。';
+    if (reader) reader.textContent = '初回だけ、手動入力の中の「接続設定」にデプロイしたURLを入れて保存してください。';
     return;
   }
   let data;
@@ -414,6 +416,8 @@ document.getElementById('gasForm').addEventListener('submit', async (e) => {
   }
   setGasUrl(value);
   refreshGasUrlPlaceholder();
+  const gasSettings = document.getElementById('gasSettings');
+  if (gasSettings) gasSettings.open = false;
   setStatus('GAS WebアプリURLを保存しました。');
   await loadList();
 });

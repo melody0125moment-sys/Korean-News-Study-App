@@ -392,7 +392,67 @@ function extractJsonLdArticle_(html) {
   return null;
 }
 
-// <p> 段落から本文を取り出す。写真説明・関連記事などは除く。
+// 本文の終わり（用語解説・学習問題・関連記事など）を示す見出し
+function isBodyEndMarker_(text) {
+  return /^-?\s*(지식이\s*팡팡|어휘력\s*쏙쏙|문해력\s*쑥쑥|관련\s*기사|최신\s*뉴스|많이\s*본\s*뉴스)/.test(text);
+}
+
+// 段落候補から本文だけを残す（写真説明・対象学年・関連記事などを除く）
+function cleanParagraphs_(candidates) {
+  const paragraphs = [];
+  const seen = new Set();
+  for (const raw of candidates) {
+    const cleaned = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!cleaned) continue;
+    if (isBodyEndMarker_(cleaned)) break;
+    if (cleaned.length < 20) continue;
+    // ハングルを含まない段落（広告・案内など）は除く
+    if (!/[가-힣]/.test(cleaned)) continue;
+    if (/^(기자 강의 동영상|어린이조선일보 구독|Copyright)/.test(cleaned)) continue;
+    if (/^입력\s*\d{4}\./.test(cleaned)) continue;
+    if (/^#/.test(cleaned)) continue;
+    // 対象学年＋要約（リード）の行は本文と重なるので除く
+    if (/^초등[\s·]*(저학년|고학년|중등)?[\s·]*이상/.test(cleaned)) continue;
+    // 写真説明文（末尾が「. /出典」の形）は除く
+    if (/\.\s*\/[^.]{1,40}$/.test(cleaned)) continue;
+    if (!seen.has(cleaned)) {
+      seen.add(cleaned);
+      paragraphs.push(cleaned);
+    }
+  }
+  // 親要素と子要素の両方を拾った場合、短い方（内包される方）を落とす
+  return paragraphs.filter((para, i) =>
+    !paragraphs.some((other, j) => j !== i && other.length > para.length && other.includes(para)));
+}
+
+// ページに埋め込まれたJSON（content_elements等）の "content" 文字列から本文を拾う
+function extractEmbeddedJsonText_(html) {
+  const candidates = [];
+  for (const m of html.matchAll(/"content"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) {
+    let text = '';
+    try {
+      text = JSON.parse('"' + m[1] + '"');
+    } catch (_) {
+      continue;
+    }
+    text = decodeHtmlEntities_(String(text).replace(/<[^>]+>/g, ' ')).trim();
+    if (text) candidates.push(text);
+  }
+  return cleanParagraphs_(candidates).join('\n\n').trim();
+}
+
+// <p> が使われていないページ向けに、ブロック要素の区切りでテキスト行を取り出す
+function extractBlockText_(scope) {
+  const text = decodeHtmlEntities_(
+    scope
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li|h[1-6]|section|article|tr)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+  );
+  return cleanParagraphs_(text.split('\n')).join('\n\n').trim();
+}
+
+// 本文段落を取り出す。写真説明・関連記事などは除く。
 function extractParagraphText_(html) {
   let scope = html
     .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
@@ -408,32 +468,20 @@ function extractParagraphText_(html) {
   const articleMatch = scope.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
   if (articleMatch) scope = articleMatch[1];
 
-  // 記事末尾の「최신 뉴스」以降（関連記事の要約など）は本文ではないので切り落とす
-  const latestIdx = scope.search(/최신\s*뉴스/);
-  if (latestIdx > 0) scope = scope.slice(0, latestIdx);
-
-  const paragraphs = [];
-  const seen = new Set();
+  const pCandidates = [];
   for (const m of scope.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)) {
-    const cleaned = decodeHtmlEntities_(m[1].replace(/<[^>]+>/g, ' '))
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!cleaned || cleaned.length < 20) continue;
-    // ハングルを含まない段落（広告・案内など）は除く
-    if (!/[가-힣]/.test(cleaned)) continue;
-    if (/^(최신 뉴스|많이 본 뉴스|기자 강의 동영상|어린이조선일보 구독|Copyright)/.test(cleaned)) continue;
-    if (/^입력\s*\d{4}\./.test(cleaned)) continue;
-    if (/^#/.test(cleaned)) continue;
-    // 対象学年＋要約（リード）の行は本文と重なるので除く
-    if (/^초등\s*(저학년|고학년)?\s*이상/.test(cleaned)) continue;
-    // 写真説明文（末尾が「. /出典」の形）は除く
-    if (/\.\s*\/[^.]{1,40}$/.test(cleaned)) continue;
-    if (!seen.has(cleaned)) {
-      seen.add(cleaned);
-      paragraphs.push(cleaned);
-    }
+    pCandidates.push(decodeHtmlEntities_(m[1].replace(/<[^>]+>/g, ' ')));
   }
-  return paragraphs.join('\n\n').trim();
+  const pText = cleanParagraphs_(pCandidates).join('\n\n').trim();
+  if (pText.length >= 100) return pText;
+
+  // <p> で取れない場合は、埋め込みJSON→ブロックテキストの順に試す
+  const jsonText = extractEmbeddedJsonText_(html);
+  if (jsonText.length >= 100) return jsonText;
+
+  const blockText = extractBlockText_(scope);
+  if (blockText.length > pText.length) return blockText;
+  return pText;
 }
 
 function extractMetaOrTitle_(html) {

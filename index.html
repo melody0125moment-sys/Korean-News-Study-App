@@ -26,10 +26,13 @@
       <div class="site-links" aria-label="어린이조선일보公式サイトへのリンク">
         <a href="https://www.chosun.com/kid/" target="_blank" rel="noopener">어린이조선일보</a>
       </div>
-      <form class="ingest ingest-url-only" id="gasForm">
-        <input id="gasUrlInput" type="url" placeholder="GAS WebアプリURL（初回のみ）" />
-        <button type="submit" id="gasSaveBtn">保存</button>
-      </form>
+      <details class="gas-settings" id="gasSettings">
+        <summary>接続設定（GAS URLを変更するときだけ）</summary>
+        <form class="ingest ingest-url-only" id="gasForm">
+          <input id="gasUrlInput" type="url" placeholder="GAS WebアプリURL（初回のみ）" />
+          <button type="submit" id="gasSaveBtn">保存</button>
+        </form>
+      </details>
     </details>
 
     <div class="meta status-bar" id="statusBar"></div>

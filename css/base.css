@@ -48,8 +48,17 @@ main {
   user-select: none;
 }
 
-.fallback-box[open] summary {
+.fallback-box[open] > summary {
   border-bottom: 1px solid #111111;
+}
+
+.gas-settings summary {
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #555555;
+  cursor: pointer;
+  user-select: none;
 }
 
 .ingest {
