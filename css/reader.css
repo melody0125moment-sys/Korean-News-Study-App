@@ -195,3 +195,8 @@
 .links a {
   color: var(--theme-dark);
 }
+
+button.copy-line-btn:hover:not(:disabled),
+button.toggle-indicator-btn:hover:not(:disabled) {
+  background: transparent;
+}
