@@ -1,0 +1,16 @@
+{
+  "name": "어린이조선일보 Study App",
+  "short_name": "어린이조선일보",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fdfbf9",
+  "theme_color": "#e96917",
+  "icons": [
+    {
+      "src": "./Korean-News-Study-App.png",
+      "sizes": "500x500",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

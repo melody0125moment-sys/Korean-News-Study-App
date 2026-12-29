@@ -695,3 +695,20 @@ button.secondary,
     border-bottom: 1px solid #111111;
   }
 }
+
+/* 検索欄とタブは太めのオレンジ枠 */
+.controls-bar input[type="search"] {
+  border: 2px solid var(--theme);
+}
+
+.tab-btn {
+  border: 2px solid var(--theme);
+  background: #ffffff;
+  color: #111111;
+}
+
+.tab-btn.active {
+  border-color: var(--theme);
+  background: var(--theme);
+  color: #ffffff;
+}
