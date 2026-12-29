@@ -572,6 +572,52 @@ function callGemini_(prompt) {
   return res;
 }
 
+function hangulRatio_(text) {
+  const t = String(text || '');
+  if (!t) return 0;
+  return ((t.match(/[가-힣]/g) || []).length) / t.length;
+}
+
+// Geminiに1チャンク分の翻訳を頼む。失敗したらnull。
+function translateChunkWithGemini_(chunk, isFirstChunk, attempt) {
+  const prompt = attempt === 0
+    ? [
+        '次の韓国語の文を、1文ずつ自然な日本語に翻訳してください。',
+        (isFirstChunk ? '・1番目は記事タイトル、2番目以降は本文の1文ずつです。' : '・記事本文の1文ずつです。'),
+        '・人名・地名・組織名などの固有名詞は記事全体で表記を統一してください。',
+        '・原文の〈 〉内は語の説明（漢字や言い換え）なので、和訳では括弧書きで短く残してください。',
+        '・어린이조선일보（子ども向け新聞）の記事として読みやすい自然な日本語にしてください。',
+        '・出力は翻訳結果だけを、入力と同じ順番・同じ要素数のJSON文字列配列で返してください。原文は含めないでください。',
+        '入力（韓国語）:',
+        JSON.stringify(chunk)
+      ].join('\n')
+    : [
+        'You are a professional Korean-to-Japanese translator.',
+        'Translate every Korean sentence in the input JSON array into natural Japanese.',
+        'Every output string must be written in Japanese (kanji, hiragana, katakana). Do not copy the Korean original. Write Korean proper nouns in katakana.',
+        'Return only a JSON array of strings, in the same order and with the same number of elements as the input.',
+        'Input (Korean):',
+        JSON.stringify(chunk)
+      ].join('\n');
+
+  const res = callGemini_(prompt);
+  if (!res || res.getResponseCode() !== 200) {
+    if (res) console.warn('Gemini HTTP error:', res.getResponseCode(), res.getContentText());
+    return null;
+  }
+  try {
+    const data = JSON.parse(res.getContentText());
+    const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+    const parsed = JSON.parse(rawText);
+    if (Array.isArray(parsed) && parsed.length === chunk.length) {
+      return parsed.map(t => String(t).trim());
+    }
+  } catch (e) {
+    console.warn('Gemini JSON parse failed:', e);
+  }
+  return null;
+}
+
 function translateSentencesWithGemini_(sentences) {
   const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
   if (!apiKey) {
@@ -586,43 +632,25 @@ function translateSentencesWithGemini_(sentences) {
   let usedGemini = false;
   for (let start = 0; start < sentences.length; start += 40) {
     const chunk = sentences.slice(start, start + 40);
-    const prompt = [
-      '以下の韓国語の文配列を、対応する自然な日本語に翻訳してください。',
-      (start === 0 ? '・1番目は記事タイトル、2番目以降は本文の1文ずつです。' : '・記事本文の1文ずつです。'),
-      '・人名・地名・組織名などの固有名詞は記事全体で表記を統一してください。',
-      '・原文の〈 〉内は語の説明（漢字や言い換え）なので、和訳では括弧書きで短く残してください。',
-      '・어린이조선일보（子ども向け新聞）の記事として読みやすい自然な日本語にしてください。',
-      '・必ず日本語に翻訳して出力し、韓国語の原文をそのまま返さないでください。',
-      '・出力は入力配列と全く同じ要素数のJSON文字列配列のみを返してください。',
-      JSON.stringify(chunk)
-    ].join('\n');
+    let chunkTranslations = translateChunkWithGemini_(chunk, start === 0, 0);
 
-    let chunkTranslations = null;
-    const res = callGemini_(prompt);
-    if (res && res.getResponseCode() === 200) {
-      try {
-        const data = JSON.parse(res.getContentText());
-        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-        const parsed = JSON.parse(rawText);
-        if (Array.isArray(parsed) && parsed.length === chunk.length) {
-          chunkTranslations = parsed.map((t, i) => {
-            const text = String(t).trim();
-            // 韓国語のまま返ってきた文はGoogle翻訳で差し替える
-            const hangul = (text.match(/[가-힣]/g) || []).length;
-            if (text && hangul / text.length > 0.3) {
-              return LanguageApp.translate(chunk[i], 'ko', 'ja');
-            }
-            return text;
-          });
-          usedGemini = true;
-        }
-      } catch (e) {
-        console.warn('Gemini JSON parse failed, fallback to Google:', e);
-      }
-    } else if (res) {
-      console.warn('Gemini HTTP error:', res.getResponseCode(), res.getContentText());
+    // 韓国語のまま返ってきたら、言い方を変えてもう一度AIに頼む（Google翻訳には落とさない）
+    if (chunkTranslations && chunkTranslations.some(t => hangulRatio_(t) > 0.3)) {
+      const retry = translateChunkWithGemini_(chunk, start === 0, 1);
+      if (retry) chunkTranslations = retry;
     }
+    // それでも韓国語が残る文だけ、1文ずつAIに頼み直す
+    if (chunkTranslations) {
+      chunkTranslations = chunkTranslations.map((t, i) => {
+        if (hangulRatio_(t) <= 0.3) return t;
+        const single = translateChunkWithGemini_([chunk[i]], false, 1);
+        return single && hangulRatio_(single[0]) <= 0.3 ? single[0] : t;
+      });
+      usedGemini = true;
+    }
+
     if (!chunkTranslations) {
+      // AI自体が応答しない場合のみGoogle翻訳で代用する
       chunkTranslations = chunk.map(s => LanguageApp.translate(s, 'ko', 'ja'));
     }
     translations.push(...chunkTranslations);
