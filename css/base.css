@@ -715,7 +715,7 @@ button.secondary,
 
 /* タブの文字は黒を弱めて馴染ませる */
 .tab-btn {
-  color: #7a5a44;
+  color: #6f6a66;
 }
 
 .tab-btn:hover:not(.active) {
